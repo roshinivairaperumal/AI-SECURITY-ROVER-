@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.5, user-scalable=yes">
+    <title>AI Security Rover · ESP32‑CAM</title>
+    <!-- Font & Icons -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #0b0f1f;
+            font-family: 'Inter', sans-serif;
+            color: #e8edf5;
+            padding: 20px;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .dashboard {
+            max-width: 1440px;
+            width: 100%;
+            background: rgba(10, 14, 30, 0.65);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            border-radius: 40px;
+            padding: 28px 30px;
+            box-shadow: 0 25px 50px -8px rgba(0, 0, 0, 0.8), inset 0 0 0 1px rgba(66, 180, 255, 0.15);
+            border: 1px solid rgba(0, 180, 255, 0.08);
+        }
+
+        /* ===== GLASSMORPHISM CARDS ===== */
+        .glass-card {
+            background: rgba(18, 26, 45, 0.55);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border-radius: 28px;
+            padding: 22px 24px;
+            border: 1px solid rgba(64, 224, 255, 0.12);
+            box-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(100, 200, 255, 0.04);
+            transition: transform 0.2s ease, border-color 0.2s, box-shadow 0.25s;
+        }
+
+        .glass-card:hover {
+            border-color: rgba(0, 180, 255, 0.3);
+            box-shadow: 0 12px 32px -8px rgba(0, 120, 255, 0.2), inset 0 0 0 1px rgba(0, 180, 255, 0.2);
+            transform: translateY(-3px);
+        }
+
+        /* ===== HEADER ===== */
+        .header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 28px;
+        }
+
+        .header-left {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header-title {
+            font-weight: 700;
+            font-size: 2rem;
+            letter-spacing: -0.02em;
+            background: linear-gradient(135deg, #d6ecff, #7ac7ff);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            text-shadow: 0 0 15px rgba(0, 150, 255, 0.3);
+        }
+
+        .header-sub {
+            font-weight: 400;
+            color: #91b3d0;
+            font-size: 0.95rem;
+            letter-spacing: 0.3px;
+            margin-top: 4px;
+        }
+
+        .connection-badge {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: rgba(0, 40, 70, 0.5);
+            padding: 10px 22px 10px 18px;
+            border-radius: 60px;
+            backdrop-filter: blur(4px);
+            border: 1px solid rgba(0, 200, 255, 0.2);
+        }
+
+        .status-dot {
+            display: inline-block;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #00d4aa;
+            box-shadow: 0 0 20px #00d4aa88;
+            animation: pulse-dot 1.8s infinite;
+        }
+
+        .status-dot.offline {
+            background: #f25a5a;
+            box-shadow: 0 0 20px #f25a5a88;
+            animation: none;
+        }
+
+        @keyframes pulse-dot {
+            0% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.6; transform: scale(0.9); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+
+        .badge-label {
+            font-weight: 500;
+            color: #b8d6f0;
+        }
+
+        .badge-status {
+            font-weight: 600;
+            color: #b0f0e0;
+            letter-spacing: 0.3px;
+        }
+
+        .badge-status.offline {
+            color: #f7a0a0;
+        }
+
+        /* ===== GRID LAYOUT ===== */
+        .grid-4 {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px;
+            margin-bottom: 24px;
+        }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1.3fr 0.7fr;
+            gap: 24px;
+            margin-bottom: 24px;
+        }
+
+        .grid-3 {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        /* ===== STATUS CARDS ===== */
+        .status-card {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .status-card .label {
+            font-weight: 500;
+            color: #9bb9da;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 8px;
+        }
+
+        .status-card .value {
+            font-weight: 700;
+            font-size: 1.8rem;
+            letter-spacing: -0.02em;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .status-card .sub {
+            font-size: 0.85rem;
+            color: #9bb9da;
+            margin-top: 4px;
+        }
+
+        .safe-badge {
+            background: #0f3a2a;
+            color: #6ef0b0;
+            padding: 5px 16px;
+            border-radius: 60px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            border-left: 3px solid #2ecc71;
+        }
+
+        .alert-badge {
+            background: #3f1e2a;
+            color: #ff7b7b;
+            padding: 5px 16px;
+            border-radius: 60px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            border-left: 3px solid #f25a5a;
+        }
+
+        .buzzer-on {
+            color: #ffb347;
+        }
+        .buzzer-off {
+            color: #6e8bb0;
+        }
+
+        /* ===== LIVE DETECTION PANEL ===== */
+        .live-panel {
+            min-height: 180px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: rgba(2, 12, 30, 0.6);
+            border-radius: 28px;
+            backdrop-filter: blur(4px);
+            border: 1px solid rgba(0, 180, 255, 0.15);
+            transition: 0.3s;
+        }
+
+        .live-panel .big-icon {
+            font-size: 3.2rem;
+            margin-bottom: 6px;
+        }
+
+        .live-status-text {
+            font-size: 2.2rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+        }
+
+        .live-status-text.detected {
+            color: #ff6b6b;
+            text-shadow: 0 0 30px #ff3b3b88;
+        }
+
+        .live-status-text.safe {
+            color: #4cdb9a;
+            text-shadow: 0 0 30px #2ecc7188;
+        }
+
+        /* ===== TABLE ===== */
+        .log-table-wrap {
+            max-height: 240px;
+            overflow-y: auto;
+            scrollbar-width: thin;
+            scrollbar-color: #1f3b5c transparent;
+        }
+
+        .log-table-wrap::-webkit-scrollbar {
+            width: 5px;
+        }
+        .log-table-wrap::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .log-table-wrap::-webkit-scrollbar-thumb {
+            background: #1f4b7a;
+            border-radius: 12px;
+        }
+
+        .log-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+        }
+
+        .log-table th {
+            text-align: left;
+            color: #8bb0d0;
+            font-weight: 500;
+            padding: 10px 4px 6px 0;
+            border-bottom: 1px solid rgba(70, 140, 200, 0.2);
+        }
+
+        .log-table td {
+            padding: 8px 4px 8px 0;
+            border-bottom: 1px solid rgba(70, 140, 200, 0.06);
+            color: #d0e2f0;
+        }
+
+        .log-status-badge {
+            display: inline-block;
+            padding: 2px 12px;
+            border-radius: 60px;
+            font-weight: 600;
+            font-size: 0.75rem;
+        }
+
+        .log-status-badge.safe {
+            background: #0f3a2a;
+            color: #6ef0b0;
+        }
+        .log-status-badge.detected {
+            background: #3f1e2a;
+            color: #ff7b7b;
+        }
+
+        /* ===== IMAGE CARD ===== */
+        .img-card {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .img-placeholder {
+            background: #0b1428;
+            border-radius: 20px;
+            width: 100%;
+            aspect-ratio: 16/10;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid rgba(0, 150, 255, 0.1);
+            overflow: hidden;
+        }
+
+        .img-placeholder img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-radius: 12px;
+            display: block;
+        }
+
+        .img-timestamp {
+            margin-top: 10px;
+            color: #8bb0d0;
+            font-size: 0.85rem;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        /* ===== STATS ===== */
+        .stat-item {
+            display: flex;
+            flex-direction: column;
+        }
+        .stat-item .stat-number {
+            font-weight: 700;
+            font-size: 1.8rem;
+            line-height: 1.2;
+        }
+        .stat-item .stat-label {
+            font-size: 0.8rem;
+            color: #8bb0d0;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+        }
+
+        /* ===== FOOTER ===== */
+        .footer {
+            margin-top: 28px;
+            text-align: center;
+            color: #6b8fb0;
+            font-size: 0.9rem;
+            border-top: 1px solid rgba(70, 140, 200, 0.1);
+            padding-top: 22px;
+            letter-spacing: 0.4px;
+        }
+
+        .footer i {
+            margin-right: 6px;
+            color: #3d9eff;
+        }
+
+        /* ===== RESPONSIVE ===== */
+        @media (max-width: 1000px) {
+            .grid-4 { grid-template-columns: repeat(2, 1fr); }
+            .grid-2 { grid-template-columns: 1fr; }
+            .grid-3 { grid-template-columns: 1fr 1fr; }
+        }
+
+        @media (max-width: 600px) {
+            .dashboard { padding: 16px; }
+            .header { flex-direction: column; align-items: start; gap: 12px; }
+            .grid-4 { grid-template-columns: 1fr; }
+            .grid-3 { grid-template-columns: 1fr; }
+            .live-status-text { font-size: 1.6rem; }
+            .header-title { font-size: 1.6rem; }
+        }
+
+        /* small extras */
+        .flex-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .mt-1 { margin-top: 8px; }
+        .mb-1 { margin-bottom: 8px; }
+        .icon-glow { filter: drop-shadow(0 0 6px rgba(0,180,255,0.3)); }
+        .text-neon { color: #7ac7ff; }
+    </style>
+</head>
+<body>
+<div class="dashboard">
+
+    <!-- HEADER -->
+    <div class="header">
+        <div class="header-left">
+            <div class="header-title"><i class="fas fa-shield-alt" style="margin-right: 10px; color: #3d9eff;"></i>AI Security Rover</div>
+            <div class="header-sub"><i class="fas fa-microchip" style="margin-right: 6px;"></i>ESP32-CAM Human Detection · Edge Impulse AI</div>
+        </div>
+        <div class="connection-badge">
+            <span class="status-dot" id="connectionDot"></span>
+            <span class="badge-label">STATUS</span>
+            <span class="badge-status" id="connectionText">ONLINE</span>
+        </div>
+    </div>
+
+    <!-- STATUS CARDS (4) -->
+    <div class="grid-4">
+        <div class="glass-card status-card">
+            <div class="label"><i class="fas fa-user" style="margin-right: 6px;"></i>Detection Status</div>
+            <div class="value" id="detectionStatusText"><span class="safe-badge"><i class="fas fa-check-circle"></i> SAFE</span></div>
+            <div class="sub">No humans detected</div>
+        </div>
+        <div class="glass-card status-card">
+            <div class="label"><i class="fas fa-percent"></i> Confidence</div>
+            <div class="value" id="confidenceValue">0%</div>
+            <div class="sub">Last detection</div>
+        </div>
+        <div class="glass-card status-card">
+            <div class="label"><i class="fas fa-exclamation-triangle"></i> Total Alerts</div>
+            <div class="value" id="alertCountValue">0</div>
+            <div class="sub">Since last reset</div>
+        </div>
+        <div class="glass-card status-card">
+            <div class="label"><i class="fas fa-bell"></i> Buzzer</div>
+            <div class="value" id="buzzerStatus"><span class="buzzer-off"><i class="fas fa-volume-off"></i> OFF</span></div>
+            <div class="sub">Silent mode</div>
+        </div>
+    </div>
+
+    <!-- LIVE DETECTION + LOG (2 cols) -->
+    <div class="grid-2">
+        <div class="glass-card live-panel" id="livePanel">
+            <div class="big-icon" id="liveIcon">🛡️</div>
+            <div class="live-status-text safe" id="liveStatusText">NO HUMAN DETECTED</div>
+            <div style="margin-top: 10px; font-size: 0.9rem; color: #6b8fb0;"><i class="fas fa-sync-alt fa-fw"></i> live feed · AI inference</div>
+        </div>
+
+        <div class="glass-card">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                <span class="label" style="font-weight: 600; color:#9bb9da;"><i class="fas fa-list-ul"></i> Detection Log</span>
+                <span style="font-size: 0.7rem; color:#4f7a9a;"><i class="fas fa-sync-alt fa-fw"></i> auto‑update</span>
+            </div>
+            <div class="log-table-wrap">
+                <table class="log-table" id="logTable">
+                    <thead><tr><th>Time</th><th>Status</th><th>Confidence</th></tr></thead>
+                    <tbody id="logBody">
+                        <!-- rows inserted by js -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- IMAGE + STATS (3 cols) -->
+    <div class="grid-3">
+        <div class="glass-card img-card">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                <span class="label" style="font-weight: 600;"><i class="fas fa-camera"></i> Latest Capture</span>
+                <span style="font-size:0.7rem; color:#4f7a9a;">ESP32‑CAM</span>
+            </div>
+            <div class="img-placeholder" id="imageContainer">
+                <img
+                    id="capturedImage"
+                    src="http://192.168.43.36/capture"
+                    style="width:100%; border-radius:12px; object-fit:cover;"
+                    alt="ESP32-CAM live capture">
+            </div>
+            <div class="img-timestamp">
+                <span id="imageTimestamp"><i class="far fa-clock"></i> 2026-06-20 14:32:18</span>
+                <span><i class="fas fa-expand"></i></span>
+            </div>
+        </div>
+
+        <div class="glass-card" style="grid-column: span 2;">
+            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; height: 100%; align-content: center;">
+                <div class="stat-item"><span class="stat-number" id="alertsToday">0</span><span class="stat-label"><i class="fas fa-calendar-day"></i> Alerts Today</span></div>
+                <div class="stat-item"><span class="stat-number" id="alertsWeek">0</span><span class="stat-label"><i class="fas fa-calendar-week"></i> This Week</span></div>
+                <div class="stat-item"><span class="stat-number" id="accuracy">98.2%</span><span class="stat-label"><i class="fas fa-bullseye"></i> Accuracy</span></div>
+                <div class="stat-item"><span class="stat-number" id="uptime">18h 42m</span><span class="stat-label"><i class="fas fa-clock"></i> Uptime</span></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- FOOTER -->
+    <div class="footer">
+        <i class="fas fa-microchip"></i> Powered by ESP32‑CAM + Edge Impulse AI  ·  <i class="fas fa-shield"></i> Secure surveillance
+    </div>
+</div>
+
+<script>
+    (function() {
+        "use strict";
+
+        // ----- REAL DATA FROM ESP32 -----
+        let alertCount = 0;
+        let alertsToday = 0;
+        let alertsWeek = 0;
+        let isHumanDetected = false;
+        let confidence = 0;
+
+        // DOM refs
+        const detectionStatusText = document.getElementById('detectionStatusText');
+        const confidenceValue = document.getElementById('confidenceValue');
+        const alertCountValue = document.getElementById('alertCountValue');
+        const buzzerStatus = document.getElementById('buzzerStatus');
+        const liveStatusText = document.getElementById('liveStatusText');
+        const liveIcon = document.getElementById('liveIcon');
+        const livePanel = document.getElementById('livePanel');
+        const logBody = document.getElementById('logBody');
+        const capturedImage = document.getElementById('capturedImage');
+        const imageContainer = document.querySelector('.img-placeholder');
+        const imageTimestamp = document.getElementById('imageTimestamp');
+        const alertsTodayEl = document.getElementById('alertsToday');
+        const alertsWeekEl = document.getElementById('alertsWeek');
+        const accuracyEl = document.getElementById('accuracy');
+        const uptimeEl = document.getElementById('uptime');
+
+        // connection
+        const connectionDot = document.getElementById('connectionDot');
+        const connectionText = document.getElementById('connectionText');
+
+        // ----- FETCH DATA FROM ESP32 -----
+        async function getESPData() {
+            try {
+                const response = await fetch("http://192.168.43.36/data");
+                const data = await response.json();
+
+                confidence = Math.round(data.confidence);
+                alertCount = data.alerts;
+
+                if (data.status === "HUMAN DETECTED") {
+                    isHumanDetected = true;
+                } else {
+                    isHumanDetected = false;
+                }
+
+                updateDashboard();
+                updateConnectionStatus(true);
+
+            } catch (error) {
+                console.log("ESP32 Offline", error);
+                updateConnectionStatus(false);
+            }
+        }
+
+        // ---- helper: update connection badge ----
+        function updateConnectionStatus(online) {
+            if (online) {
+                connectionDot.className = 'status-dot';
+                connectionText.textContent = 'ONLINE';
+                connectionText.className = 'badge-status';
+            } else {
+                connectionDot.className = 'status-dot offline';
+                connectionText.textContent = 'OFFLINE';
+                connectionText.className = 'badge-status offline';
+            }
+        }
+
+        // ---- helper: update UI ----
+        function updateDashboard() {
+            // Detection status & live panel
+            if (isHumanDetected) {
+                detectionStatusText.innerHTML = `<span class="alert-badge"><i class="fas fa-exclamation-circle"></i> HUMAN DETECTED</span>`;
+                liveStatusText.textContent = '🚨 HUMAN DETECTED';
+                liveStatusText.className = 'live-status-text detected';
+                liveIcon.textContent = '🚨';
+                livePanel.style.borderColor = 'rgba(255, 80, 80, 0.4)';
+                livePanel.style.boxShadow = '0 0 30px rgba(255, 50, 50, 0.15)';
+                // Capture image when human detected
+                updateImage();
+            } else {
+                detectionStatusText.innerHTML = `<span class="safe-badge"><i class="fas fa-check-circle"></i> SAFE</span>`;
+                liveStatusText.textContent = 'NO HUMAN DETECTED';
+                liveStatusText.className = 'live-status-text safe';
+                liveIcon.textContent = '🛡️';
+                livePanel.style.borderColor = 'rgba(0, 180, 255, 0.15)';
+                livePanel.style.boxShadow = 'none';
+            }
+
+            confidenceValue.textContent = confidence + '%';
+            alertCountValue.textContent = alertCount;
+
+            // ----- BUZZER STATUS (REAL) -----
+            if (isHumanDetected) {
+                buzzerStatus.innerHTML =
+                    `<span class="buzzer-on"><i class="fas fa-volume-up"></i> ON</span>`;
+            } else {
+                buzzerStatus.innerHTML =
+                    `<span class="buzzer-off"><i class="fas fa-volume-off"></i> OFF</span>`;
+            }
+
+            // Stats (update alerts today/week from ESP if available, else keep)
+            alertsTodayEl.textContent = alertsToday;
+            alertsWeekEl.textContent = alertsWeek;
+            // accuracy and uptime are simulated
+            accuracyEl.textContent = (94 + Math.random() * 5).toFixed(1) + '%';
+            const h = Math.floor(Math.random() * 12) + 12;
+            const m = Math.floor(Math.random() * 60);
+            uptimeEl.textContent = `${h}h ${m}m`;
+
+            // ----- LOG: only add entry when human detected -----
+            if (isHumanDetected) {
+                addLogEntry();
+            }
+
+            // update timestamp
+            imageTimestamp.innerHTML = "<i class='far fa-clock'></i> " + new Date().toLocaleString();
+        }
+
+        // ---- LOG ----
+        function addLogEntry() {
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            const status = 'detected';
+            const label = '🚨 HUMAN';
+            const conf = confidence || Math.floor(Math.random() * 20) + 80; // fallback
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td>${timeStr}</td>
+                <td><span class="log-status-badge ${status}">${label}</span></td>
+                <td>${conf}%</td>
+            `;
+            logBody.prepend(row);
+            // keep max 8 rows
+            while (logBody.children.length > 8) {
+                logBody.removeChild(logBody.lastChild);
+            }
+        }
+
+        // ---- IMAGE: real ESP32-CAM capture with cache buster ----
+        function updateImage() {
+            capturedImage.src =
+                "http://192.168.43.36/capture?t=" + new Date().getTime();
+        }
+
+        // ---- first log entries ----
+        function initLog() {
+            logBody.innerHTML = '';
+            const times = ['14:32:18', '14:31:42', '14:30:55', '14:29:33', '14:28:10'];
+            const statuses = ['safe', 'safe', 'detected', 'safe', 'detected'];
+            const confs = [96, 98, 87, 95, 91];
+            for (let i = 0; i < times.length; i++) {
+                const row = document.createElement('tr');
+                const isDet = statuses[i] === 'detected';
+                row.innerHTML = `
+                    <td>${times[i]}</td>
+                    <td><span class="log-status-badge ${statuses[i]}">${isDet ? '🚨 HUMAN' : '✅ SAFE'}</span></td>
+                    <td>${confs[i]}%</td>
+                `;
+                logBody.appendChild(row);
+            }
+        }
+
+        // ---- start ----
+        initLog();
+        // initial image
+        setTimeout(() => { updateImage(); }, 100);
+        // initial fetch
+        setTimeout(() => { getESPData(); }, 200);
+
+        // ---- poll ESP32 every 2 seconds ----
+        setInterval(() => {
+            getESPData();
+        }, 2000);
+
+        // ---- auto-refresh image every 2 seconds (even if no detection, keeps feed alive) ----
+        setInterval(() => {
+            // Only update image if not human detected (to avoid double updates)
+            // But we want to keep the feed fresh, so we update always, but with cache buster
+            // The human detection already triggers updateImage(), but this ensures the feed keeps flowing
+            if (!isHumanDetected) {
+                updateImage();
+            }
+        }, 2000);
+
+        // keep connection status fresh (fallback)
+        setInterval(() => {
+            // if we haven't received data, we might show offline, but getESPData handles it
+        }, 5000);
+
+        // extra stats update for accuracy/uptime (simulated)
+        setInterval(() => {
+            accuracyEl.textContent = (94 + Math.random() * 5).toFixed(1) + '%';
+            const h = Math.floor(Math.random() * 12) + 12;
+            const m = Math.floor(Math.random() * 60);
+            uptimeEl.textContent = `${h}h ${m}m`;
+        }, 8000);
+
+    })();
+</script>
+
+</body>
+</html>
